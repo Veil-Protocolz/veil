@@ -2,7 +2,9 @@ node_modules/
 target/
 build/pot_*.ptau
 build/st_0000.zkey
-build/*.r1cs
-build/*.sym
+build/poseidon*.r1cs
+build/poseidon*.sym
+build/shielded_transfer.r1cs
+build/shielded_transfer.sym
 /tmp/veil_*.json
 *.wtns
