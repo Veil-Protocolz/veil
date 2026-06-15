@@ -1,0 +1,8 @@
+node_modules/
+target/
+build/pot_*.ptau
+build/st_0000.zkey
+build/*.r1cs
+build/*.sym
+/tmp/veil_*.json
+*.wtns

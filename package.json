@@ -1,0 +1,32 @@
+{
+  "name": "veil",
+  "version": "1.0.0",
+  "description": "Compliant private payments on Stellar using ZK (Groth16/BLS12-381)",
+  "main": "index.js",
+  "scripts": {
+    "setup": "bash scripts/setup_circuit.sh",
+    "deposit": "node scripts/deposit.js",
+    "prove": "node scripts/prove.js",
+    "demo": "bash scripts/demo.sh"
+  },
+  "keywords": [
+    "stellar",
+    "zero-knowledge",
+    "privacy",
+    "zk",
+    "groth16"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^15.1.0",
+    "circomlib": "^2.0.5",
+    "circomlibjs": "^0.1.7",
+    "ffjavascript": "^0.3.1",
+    "snarkjs": "^0.7.6"
+  },
+  "allowScripts": {
+    "blake-hash@2.0.0": true
+  }
+}
