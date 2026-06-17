@@ -188,15 +188,24 @@ impl VeilPool {
 
     /// Withdraw: prove knowledge of a compliant note, receive `denomination` tokens at `recipient`.
     /// Public signals order (must match circuit): [poolRoot, aspRoot, nullifierHash, recipient, amount]
+    /// `proof_a`/`proof_c` are ark-uncompressed G1Affine bytes (96 bytes); `proof_b` is G2Affine (192 bytes).
     pub fn withdraw(
         env: Env,
-        proof: Proof,
+        proof_a: BytesN<96>,
+        proof_b: BytesN<192>,
+        proof_c: BytesN<96>,
         pool_root: BytesN<32>,
         asp_root: BytesN<32>,
         nullifier_hash: BytesN<32>,
         recipient: Address,
         amount: i128,
     ) -> Result<(), PoolError> {
+        let proof = Proof {
+            a: G1Affine::from_array(&env, &proof_a.to_array()),
+            b: G2Affine::from_array(&env, &proof_b.to_array()),
+            c: G1Affine::from_array(&env, &proof_c.to_array()),
+        };
+
         // 1. Check roots match stored values (prevents stale proofs).
         let stored_pool_root: BytesN<32> =
             env.storage().instance().get(&DataKey::PoolRoot).unwrap();

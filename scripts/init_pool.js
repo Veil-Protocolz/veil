@@ -22,22 +22,22 @@ const {
 
 const BUILD = path.join(__dirname, "../build");
 
-// Fq element -> 48-byte big-endian Buffer (ark BLS12-381 field serialization)
-function fqToBE48(n) {
+// Fq element -> 48-byte big-endian Buffer (ark BLS12-381 / ZCash encoding).
+function fqBE(n) {
   return Buffer.from(BigInt(n).toString(16).padStart(96, "0"), "hex");
 }
 
 function g1ToBytes(point) {
-  // snarkjs G1: [x, y, "1"]
-  return Buffer.concat([fqToBE48(point[0]), fqToBE48(point[1])]);
+  // snarkjs G1: [x, y, "1"] — ark uncompressed = x_BE || y_BE
+  return Buffer.concat([fqBE(point[0]), fqBE(point[1])]);
 }
 
 function g2ToBytes(point) {
-  // snarkjs G2: [[x0, x1], [y0, y1], ...]
-  // ark Fq2: c0 || c1, each 48 bytes
+  // snarkjs G2: [[x.c0, x.c1], [y.c0, y.c1], ...]
+  // ark ZCash Fq2 encoding = c1_BE || c0_BE (coefficient of u FIRST)
   return Buffer.concat([
-    fqToBE48(point[0][0]), fqToBE48(point[0][1]),
-    fqToBE48(point[1][0]), fqToBE48(point[1][1]),
+    fqBE(point[0][1]), fqBE(point[0][0]),  // x: c1 then c0
+    fqBE(point[1][1]), fqBE(point[1][0]),  // y: c1 then c0
   ]);
 }
 
