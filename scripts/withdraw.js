@@ -69,6 +69,7 @@ async function main() {
   console.log("Submitting withdrawal to contract:", contract);
   console.log("Recipient:", meta.recipient);
   console.log("Amount:", meta.amount);
+  console.log("Track on Stellar Expert: https://stellar.expert/explorer/testnet/contract/" + contract);
 
   // Use stellar contract invoke with a pre-built XDR helper.
   // The coordinates are large decimal strings — we pipe them via a script.
