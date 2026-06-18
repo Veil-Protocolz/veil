@@ -47,6 +47,9 @@ async function main() {
   const secret = BigInt(note.secret);
   const amount = BigInt(note.amount);
 
+  // Guard: amount in note must be a positive field element.
+  if (amount <= 0n) throw new Error(`Invalid amount in note: ${amount}`);
+
   console.log("[3/5] Computing commitment and nullifier hash...");
   const commitment = await poseidon3(nullifier, secret, amount);
   const nullifierHash = await poseidon1(nullifier);
