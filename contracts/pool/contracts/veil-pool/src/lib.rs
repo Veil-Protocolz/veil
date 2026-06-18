@@ -253,6 +253,10 @@ impl VeilPool {
 
     // -- Read helpers --------------------------------------------------------
 
+    pub fn get_admin(env: Env) -> Address {
+        env.storage().instance().get(&DataKey::Admin).unwrap()
+    }
+
     pub fn get_pool_root(env: Env) -> BytesN<32> {
         env.storage().instance().get(&DataKey::PoolRoot).unwrap()
     }
