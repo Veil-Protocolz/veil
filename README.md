@@ -18,7 +18,7 @@ The Soroban contract verifies a single **Groth16 proof over BLS12-381** — usin
 ```
 Off-chain                              On-chain (Stellar testnet)
 ─────────────────────────────────────  ──────────────────────────────────
-                                       veil-pool contract
+                                       veil-pool contract (Soroban / Rust)
 User generates note:                   ┌─────────────────────────────────┐
   nullifier, secret  ──commit──►       │  commitments[]                  │
   commitment = Poseidon(n,s,amt)       │  poolRoot  (Merkle of commits)  │
@@ -34,6 +34,108 @@ User builds ZK proof:                  │  update_pool_root(root)         │
                                        │    → token.transfer()           │
                                        └─────────────────────────────────┘
 ```
+
+---
+
+## Stellar Integration
+
+Veil is built **entirely on Stellar** — the ZK verifier, the token custody, and the compliance enforcement all live inside a single Soroban smart contract deployed on the Stellar network.
+
+### Protocol 26 — BLS12-381 host functions
+
+Stellar's Protocol 26 ("Yardstick") introduced native host functions for BLS12-381 elliptic curve operations inside the Soroban VM:
+
+| Host function | Used by Veil |
+|---|---|
+| `bls12_381().g1_add(a, b)` | Compute `vk_x = Σ pubsignal_i · ic_i` |
+| `bls12_381().g1_mul(point, scalar)` | Scale each IC point by its public signal |
+| `bls12_381().pairing_check(g1s, g2s)` | Final Groth16 pairing equation `e(-A,B)·e(α,β)·e(vk_x,γ)·e(C,δ) == 1` |
+
+These are exposed in [`contracts/pool/contracts/veil-pool/src/lib.rs`](contracts/pool/contracts/veil-pool/src/lib.rs) inside `groth16_verify()` and in the standalone [`contracts/verifier`](contracts/verifier/contracts/veil-verifier/src/lib.rs).
+
+One `pool.withdraw` call costs **≈ 41 M CPU instructions** out of the 100 M limit — leaving room for 3–4 additional public inputs.
+
+### Soroban smart contracts
+
+Two contracts ship with Veil:
+
+**`veil-pool`** — the main contract users interact with:
+- `initialize(admin, token, denomination, empty_roots, vk)` — stores the Groth16 verification key on-chain at deploy time.
+- `deposit(from, commitment)` — pulls exactly `denomination` tokens from the caller via the Stellar token interface and appends the commitment leaf.
+- `update_pool_root(caller, new_root)` — admin posts the updated Poseidon Merkle root after new deposits.
+- `update_asp_root(caller, new_root)` — ASP posts the compliance set root.
+- `withdraw(proof_a, proof_b, proof_c, pool_root, asp_root, nullifier_hash, recipient, amount)` — verifies the Groth16 proof, marks the nullifier, and calls `token.transfer()` to the recipient.
+
+**`veil-verifier`** — a reusable standalone Groth16 verifier over BLS12-381, callable by any other Soroban contract.
+
+### Stellar token interface
+
+Veil uses the **Stellar Asset Contract (SAC)** / SEP-41 token interface for custody. On deposit, `token::Client::transfer(&from, &pool_contract, &denomination)` pulls funds in. On withdrawal, `token::Client::transfer(&pool_contract, &recipient, &denomination)` releases them. No wrapped tokens or extra accounting — the pool holds real Stellar assets.
+
+### Testnet deployment flow
+
+```
+stellar keys generate --global alice
+stellar keys fund alice --network testnet
+
+# Build
+cd contracts/pool && stellar contract build
+cd contracts/verifier && stellar contract build
+
+# Deploy pool
+stellar contract deploy \
+  --wasm contracts/pool/target/wasm32v1-none/release/veil_pool.wasm \
+  --network testnet --source alice
+
+# Initialize (uploads VK, sets denomination, seeds empty Merkle roots)
+node scripts/init_pool.js \
+  --contract <POOL_ID> \
+  --token <SAC_ID> \
+  --denomination 1000000 \
+  --network testnet --account alice
+```
+
+### End-to-end flow on Stellar testnet
+
+```
+# 1. Generate a private note
+node scripts/deposit.js --amount 1000000 --out note.json
+
+# 2. Deposit on-chain (approval + deposit call)
+#    commitment = Poseidon(nullifier, secret, amount)
+stellar contract invoke --id <POOL> --source alice -- \
+  deposit --from alice --commitment <HEX>
+
+# 3. Operator syncs the Merkle root
+node scripts/update_root.js --commitment <HEX> \
+  --pool-db /tmp/pool_db.json \
+  --contract <POOL> --network testnet --account alice
+
+# 4. ASP approves the deposit (same root in demo)
+node scripts/update_root.js --commitment <HEX> \
+  --pool-db /tmp/pool_db.json --asp \
+  --contract <POOL> --network testnet --account alice
+
+# 5. Generate ZK proof
+node scripts/prove.js --note note.json \
+  --pool-db /tmp/pool_db.json \
+  --recipient <G...> --out /tmp/veil_proof.json
+
+# 6. Withdraw — proof verified on Stellar, funds sent to recipient
+node scripts/withdraw.js \
+  --proof /tmp/veil_proof.json \
+  --vk build/verification_key.json \
+  --contract <POOL> --network testnet --account alice
+```
+
+Or run the full flow in one shot:
+
+```bash
+export POOL_CONTRACT_ID=C...
+bash scripts/demo.sh
+```
+
+---
 
 ## ZK Stack
 
@@ -69,6 +171,7 @@ veil/
 │   └── verifier/                  # standalone Groth16 verifier (reusable)
 ├── scripts/
 │   ├── deposit.js                 # generate note + commitment
+│   ├── init_pool.js               # deploy-time VK upload + initialization
 │   ├── prove.js                   # generate withdrawal proof
 │   ├── update_root.js             # sync Merkle roots on-chain
 │   ├── withdraw.js                # submit withdrawal transaction
