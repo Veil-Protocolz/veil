@@ -45,7 +45,13 @@ async function main() {
   const contract = args["contract"];
   const network = args["network"] || "testnet";
   const account = args["account"] || "alice";
+  const dryRun = "dry-run" in args;
   const fn = isAsp ? "update_asp_root" : "update_pool_root";
+
+  if (dryRun) {
+    console.log("[dry-run] Would call", fn, "with root:", rootHex);
+    return;
+  }
 
   const cmd = [
     "stellar contract invoke",
