@@ -265,6 +265,10 @@ impl VeilPool {
         env.storage().instance().get(&DataKey::Commitments).unwrap()
     }
 
+    pub fn get_denomination(env: Env) -> i128 {
+        env.storage().instance().get(&DataKey::Denomination).unwrap()
+    }
+
     pub fn is_spent(env: Env, nullifier_hash: BytesN<32>) -> bool {
         let nullifiers: Map<BytesN<32>, bool> =
             env.storage().instance().get(&DataKey::Nullifiers).unwrap();
