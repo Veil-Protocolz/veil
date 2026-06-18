@@ -250,6 +250,8 @@ impl VeilPool {
         let token_client = token::Client::new(&env, &token);
         token_client.transfer(&env.current_contract_address(), &recipient, &denomination);
 
+        env.events().publish(("withdraw",), (nullifier_hash, recipient, denomination));
+
         Ok(())
     }
 
