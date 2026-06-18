@@ -147,9 +147,11 @@ impl VeilPool {
         let token_client = token::Client::new(&env, &token);
         token_client.transfer(&from, &env.current_contract_address(), &denomination);
 
-        commitments.push_back(commitment);
+        commitments.push_back(commitment.clone());
         let leaf_index = commitments.len() - 1;
         env.storage().instance().set(&DataKey::Commitments, &commitments);
+
+        env.events().publish(("deposit",), (commitment, leaf_index));
 
         Ok(leaf_index)
     }
